@@ -1,12 +1,37 @@
 /**
  * Single source of truth for brand, deployment URL and page metadata.
- * `base` must match the GitHub Pages project path (repo name) unless a custom
- * domain is configured. Update it here and in vite.config.js if you move hosts.
+ *
+ * The canonical URL and base path adapt to the host:
+ *   - GitHub Pages project site: https://<owner>.github.io/<repo>/ (the default)
+ *   - Vercel: detected from VERCEL=1, served from the domain root
+ *
+ * Override with SITE_URL and BASE_PATH environment variables at build time
+ * (for a custom domain, for example). VERCEL_PROJECT_PRODUCTION_URL is used
+ * automatically on Vercel when present.
  */
+const PAGES_URL = 'https://garfieldontop.github.io/website';
+const onVercel = process.env.VERCEL === '1' || process.env.VERCEL === 'true';
+const vercelHost = (
+  process.env.VERCEL_PROJECT_PRODUCTION_URL ||
+  process.env.VERCEL_URL ||
+  ''
+)
+  .replace(/^https?:\/\//, '')
+  .replace(/\/+$/, '');
+
+const normalizeBase = (value) => {
+  if (!value || value === '/') return '/';
+  return `/${value.replace(/^\/+|\/+$/g, '')}/`;
+};
+
+const deploymentUrl = (
+  process.env.SITE_URL || (onVercel && vercelHost ? `https://${vercelHost}` : PAGES_URL)
+).replace(/\/+$/, '');
+
 export const site = {
   name: 'MercyAmoure',
-  url: 'https://garfieldontop.github.io/website',
-  base: '/website/',
+  url: deploymentUrl,
+  base: normalizeBase(process.env.BASE_PATH || (onVercel ? '/' : '/website/')),
   locale: 'en_DK',
   email: 'hello@mercyamoure.com',
   phone: '+45 33 12 00 00',

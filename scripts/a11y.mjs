@@ -12,9 +12,11 @@ import http from 'node:http';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
+import { site } from '../site.config.js';
 
 const DIST = path.resolve('dist');
-const BASE = '/website';
+// Matches the base used for the build: /website on GitHub Pages, '' on Vercel.
+const BASE = site.base.replace(/\/$/, '');
 const OUT = path.resolve('tests');
 const SHOTS = path.join(OUT, 'screenshots');
 

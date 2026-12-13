@@ -1,8 +1,8 @@
-# Security and caching headers for hosts that support them (Netlify, Cloudflare
-# Pages, Vercel). GitHub Pages ignores this file and serves everything with its
-# own defaults; the CSP meta tag in each generated page is the GitHub Pages
-# fallback. Keep the CSP below in step with scripts/build-html.mjs if you add a
-# custom form or analytics host.
+# Security and caching headers for hosts that support this file (Netlify,
+# Cloudflare Pages). GitHub Pages ignores it; Vercel uses vercel.json instead.
+# The CSP meta tag in each generated page is the fallback for hosts without
+# header support. Keep the CSP below in step with scripts/build-html.mjs if you
+# add a custom form or analytics host.
 
 /*
   X-Content-Type-Options: nosniff

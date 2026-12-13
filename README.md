@@ -2,7 +2,9 @@
 
 A production-minded storefront for a fictional floral atelier and candle house in Copenhagen. Eight pages, a working bag and wishlist, considered motion, and no framework.
 
-**Live site:** https://garfieldontop.github.io/website/
+**Live site (GitHub Pages):** https://garfieldontop.github.io/website/
+
+**Vercel-ready:** import the repository — the build detects Vercel, serves from the domain root and adapts its canonical URLs automatically.
 
 ![MercyAmoure homepage — editorial hero with candle and roses](docs/preview.jpg)
 
@@ -122,7 +124,9 @@ Copy `.env.example` to `.env` for local overrides. Only `VITE_*` values are expo
 | `VITE_ANALYTICS_SCRIPT` | Self-hosted, Plausible-compatible script URL | `https://plausible.io/js/script.js` |
 | `VITE_CHECKOUT_URL` | Stripe Payment Link / hosted checkout | The bag hands off to the contact form |
 
-On GitHub, set the same names as **repository variables** (Settings → Secrets and variables → Actions → Variables). The deploy workflow passes them to the build. They are public by design; use repository *secrets* only for anything that must never reach the browser, and note that the site has no server-side code to consume them.
+On GitHub, set the same names as **repository variables** (Settings → Secrets and variables → Actions → Variables). The deploy workflow passes them to the build. On Vercel, add them under **Project → Settings → Environment Variables**. They are public by design; use repository or project *secrets* only for anything that must never reach the browser, and note that the site has no server-side code to consume them.
+
+Two optional build-time overrides are read from the shell or CI environment (not from `.env`): `SITE_URL` sets the canonical origin for a custom domain, and `BASE_PATH` sets the sub-path (default `/website/`, or `/` on Vercel). Vercel is detected automatically through its system environment variables.
 
 ### Analytics and consent
 
@@ -130,11 +134,11 @@ The consent banner stores a choice in `localStorage`. Analytics load only after 
 
 ### Security posture
 
-- HTTPS is enforced by GitHub Pages (and by `_headers` on hosts that support it).
-- A strict `Content-Security-Policy` is generated for production and only widens for origins you configure. `frame-ancestors` is omitted from the meta tag because browsers ignore it there; use the `_headers` file on a header-capable host if you need clickjacking protection.
+- HTTPS is enforced by GitHub Pages and Vercel (with HSTS on Vercel and `_headers` on hosts that support it).
+- A strict `Content-Security-Policy` is generated for production and only widens for origins you configure. `frame-ancestors` is omitted from the meta tag because browsers ignore it there; Vercel's `X-Frame-Options: DENY` and `_headers` cover clickjacking on header-capable hosts.
 - No secrets, API keys or payment credentials exist in the front end.
 - Contact and newsletter forms use a honeypot, a minimum completion time and a local rate limit. These reduce casual spam; they are not a substitute for server-side validation at your form provider.
-- `public/_headers` adds HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` and long-lived caching for hashed assets on Netlify/Cloudflare-style hosts. GitHub Pages ignores it.
+- `vercel.json` adds security headers and long-lived caching for hashed assets. `public/_headers` does the same for Netlify and Cloudflare Pages; GitHub Pages ignores it.
 
 ## Deployment
 
@@ -146,7 +150,16 @@ The workflow in `.github/workflows/deploy.yml` builds and deploys on every push 
 
 One-time setup: in the repository, open **Settings → Pages** and set **Source** to **GitHub Actions**. The site is served from `https://<owner>.github.io/website/`.
 
-The 404 page uses `<base href="/website/">` so its relative links resolve correctly at arbitrary missing URLs. If you change the base path, update that tag in `src/content/404.html` as well.
+### Vercel
+
+1. Import `garfieldOnTop/website` at [vercel.com/new](https://vercel.com/new). Vercel reads `vercel.json` and uses `npm run build` with `dist` as the output directory.
+2. Deploy. The build detects Vercel, sets the base path to `/`, and uses the project's production domain for canonical URLs, Open Graph tags, the sitemap and `robots.txt`.
+3. If you attach a custom domain, set `SITE_URL` to that origin in the project's environment variables and redeploy (for example `SITE_URL=https://mercyamoure.com`). `BASE_PATH` should stay unset unless the site is served from a sub-path.
+4. Add the public `VITE_*` values (form endpoint, analytics domain, checkout link) in **Settings → Environment Variables**.
+
+`vercel.json` supplies security headers (including `X-Frame-Options`, which meta CSP cannot enforce), immutable caching for hashed assets and revalidation for HTML. Vercel serves `404.html` automatically for unknown routes. The GitHub Pages workflow is unaffected.
+
+The 404 page's `<base>` tag is generated from the deployment base path, so its relative links work at arbitrary missing URLs on both hosts. If you change `BASE_PATH`, no manual edit is needed.
 
 ## Accessibility, performance and SEO
 
