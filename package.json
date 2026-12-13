@@ -1,0 +1,28 @@
+{
+  "name": "mercyamoure",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "MercyAmoure — a floral atelier and candle house. Hand-tied bouquets and small-batch candles for the moments that matter.",
+  "scripts": {
+    "predev": "node scripts/build-html.mjs --dev",
+    "dev": "vite",
+    "prebuild": "node scripts/build-html.mjs --prod",
+    "build": "vite build",
+    "preview": "vite preview --port 4173",
+    "images": "node scripts/optimize-images.mjs",
+    "check:links": "node scripts/check-links.mjs",
+    "check:contrast": "node scripts/check-contrast.mjs",
+    "test:a11y": "node scripts/a11y.mjs"
+  },
+  "dependencies": {
+    "gsap": "^3.13.0",
+    "lenis": "^1.3.11"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "playwright": "^1.66.0",
+    "sharp": "^0.34.4",
+    "vite": "^7.1.7"
+  }
+}

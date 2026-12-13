@@ -1,0 +1,85 @@
+<dialog class="menu-dialog" id="menu-dialog" aria-labelledby="menu-title">
+  <div class="menu-dialog__inner">
+    <div class="menu-dialog__head">
+      <h2 id="menu-title" class="sr-only">Menu</h2>
+      <a class="wordmark" href="index.html" aria-label="MercyAmoure — home">
+        <svg class="wordmark__mark" width="30" height="30" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M32 12.5c10.2 0 18.5 8.3 18.5 18.5S42.2 49.5 32 49.5 13.5 41.2 13.5 31 19.8 16.5 27 16.5s12 4.8 12 10.7-4.3 9.8-9.5 9.8-7.7-3.3-7.7-7.2 2.7-6.2 5.8-6.2 4.8 1.9 4.8 4.3" />
+          <path d="M32 49.5V57" />
+          <path d="M32 53.5c-5.2 0-8.4-2.6-9.4-6.2 4.2-1 8.4.5 9.4 4.1" />
+          <path d="M32 56c5.2 0 8.4-2.6 9.4-6.2-4.2-1-8.4.5-9.4 4.1" />
+        </svg>
+        <span class="wordmark__text">Mercy<em>Amoure</em></span>
+      </a>
+      <button class="icon-btn" type="button" data-menu-close aria-label="Close menu">
+        <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" focusable="false"><path d="m5 5 12 12M17 5 5 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+      </button>
+    </div>
+    <nav class="menu-dialog__nav" aria-label="Mobile">
+      <a href="shop.html"><span>Shop</span><span class="menu-dialog__index">01</span></a>
+      <a href="about.html"><span>The atelier</span><span class="menu-dialog__index">02</span></a>
+      <a href="shop.html?category=gifts"><span>Gifts</span><span class="menu-dialog__index">03</span></a>
+      <a href="contact.html"><span>Contact</span><span class="menu-dialog__index">04</span></a>
+    </nav>
+    <div class="menu-dialog__foot">
+      <p><a href="mailto:hello@mercyamoure.com">hello@mercyamoure.com</a></p>
+      <p>Vesterbro · Copenhagen</p>
+      <div class="menu-dialog__social">
+        <a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer">Instagram <span class="sr-only">(opens in a new tab)</span></a>
+        <a href="https://www.pinterest.com/" target="_blank" rel="noopener noreferrer">Pinterest <span class="sr-only">(opens in a new tab)</span></a>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="search-dialog" id="search-dialog" aria-labelledby="search-title">
+  <div class="search-dialog__inner">
+    <div class="search-dialog__head">
+      <h2 id="search-title">Search the collection</h2>
+      <button class="icon-btn" type="button" data-search-close aria-label="Close search">
+        <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" focusable="false"><path d="m5 5 12 12M17 5 5 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+      </button>
+    </div>
+    <form class="search-dialog__form" role="search" data-search-form>
+      <label class="sr-only" for="site-search">Search products</label>
+      <input id="site-search" name="q" type="search" placeholder="Roses, vanilla, gifts…" autocomplete="off" data-search-input />
+      <button class="btn btn--primary" type="submit">Search</button>
+    </form>
+    <div class="search-dialog__results" data-search-results aria-live="polite"></div>
+    <p class="search-dialog__hint">Try “roses”, “candle” or “gift”. Or <a href="shop.html">browse everything</a>.</p>
+  </div>
+</dialog>
+
+<dialog class="bag-dialog" id="bag-dialog" aria-labelledby="bag-title">
+  <div class="bag-dialog__panel">
+    <header class="bag-dialog__head">
+      <h2 id="bag-title">Your bag <span class="bag-dialog__count" data-bag-inline-count>0</span></h2>
+      <button class="icon-btn" type="button" data-bag-close aria-label="Close bag">
+        <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" focusable="false"><path d="m5 5 12 12M17 5 5 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+      </button>
+    </header>
+
+    <div class="bag-dialog__body">
+      <div class="bag-empty" data-bag-empty>
+        <svg width="42" height="42" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true" focusable="false"><path d="M32 12.5c10.2 0 18.5 8.3 18.5 18.5S42.2 49.5 32 49.5 13.5 41.2 13.5 31 19.8 16.5 27 16.5s12 4.8 12 10.7-4.3 9.8-9.5 9.8-7.7-3.3-7.7-7.2 2.7-6.2 5.8-6.2 4.8 1.9 4.8 4.3"/><path d="M32 49.5V57M32 53.5c-5.2 0-8.4-2.6-9.4-6.2 4.2-1 8.4.5 9.4 4.1M32 56c5.2 0 8.4-2.6 9.4-6.2-4.2-1-8.4.5-9.4 4.1"/></svg>
+        <p class="eyebrow">Nothing picked yet</p>
+        <h3>Your bag is empty.</h3>
+        <p>Start with something that feels like the occasion.</p>
+        <a class="btn btn--outline" href="shop.html" data-bag-close-link>Browse the collection</a>
+      </div>
+      <ul class="bag-items" data-bag-items></ul>
+    </div>
+
+    <footer class="bag-dialog__foot" data-bag-foot hidden>
+      <div class="bag-total">
+        <span>Subtotal</span>
+        <strong data-bag-subtotal>€0</strong>
+      </div>
+      <p class="bag-dialog__note">Delivery and any taxes are confirmed before payment. Flowers are made to order.</p>
+      <button class="btn btn--primary btn--full" type="button" data-bag-checkout>Request checkout</button>
+      <p class="bag-dialog__small">We’ll confirm availability and send a secure payment link. <a href="contact.html#faq">How it works</a>.</p>
+    </footer>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>

@@ -1,0 +1,28 @@
+# Dependencies and build output
+node_modules/
+dist/
+
+# Local environment (only public, VITE_ prefixed values are ever read by the site)
+.env
+.env.*
+!.env.example
+
+# Generated pages (built from src/content + src/partials by scripts/build-html.mjs)
+/*.html
+
+# Working files for image selection (originals can be re-fetched with the scripts)
+assets-src/
+
+# Locally installed agent skills and tooling — not part of the site
+.agents/
+.opencode/
+.impeccable/
+skills-lock.json
+
+# Test artefacts
+tests/
+
+# Editor + OS noise
+.DS_Store
+Thumbs.db
+*.log

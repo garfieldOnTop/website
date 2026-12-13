@@ -1,0 +1,13 @@
+/* No-JavaScript fallback: reveal anything that motion would have animated. */
+.has-motion [data-hero-item],
+.has-motion [data-hero-media] .hero__chip,
+.has-motion [data-hero-heading],
+.has-motion [data-reveal],
+.has-motion [data-reveal-group] > * {
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+.has-motion [data-hero-media] picture {
+  clip-path: none !important;
+}

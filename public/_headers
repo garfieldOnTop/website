@@ -1,0 +1,22 @@
+# Security and caching headers for hosts that support them (Netlify, Cloudflare
+# Pages, Vercel). GitHub Pages ignores this file and serves everything with its
+# own defaults; the CSP meta tag in each generated page is the GitHub Pages
+# fallback. Keep the CSP below in step with scripts/build-html.mjs if you add a
+# custom form or analytics host.
+
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; img-src 'self' data:; font-src 'self'; style-src 'self'; script-src 'self' https://plausible.io; connect-src 'self' https://plausible.io https://api.web3forms.com https://formspree.io; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.html
+  Cache-Control: public, max-age=0, must-revalidate
