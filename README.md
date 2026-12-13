@@ -4,6 +4,8 @@ A production-minded storefront for a fictional floral atelier and candle house i
 
 **Live site:** https://garfieldontop.github.io/website/
 
+![MercyAmoure homepage — editorial hero with candle and roses](docs/preview.jpg)
+
 > **Demonstration content.** MercyAmoure is a design and engineering showcase. The brand, products, prices, address, phone number, email address and legal documents are examples, not a real shop. No payment is taken and no order is fulfilled.
 
 ---
