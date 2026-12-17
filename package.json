@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "MercyAmoure — a floral atelier and candle house. Hand-tied bouquets and small-batch candles, with a server-rendered storefront and secure admin CMS.",
+  "description": "MercyAmoure - a floral atelier and candle house with a server-rendered storefront and secure admin CMS.",
   "scripts": {
     "predev": "node scripts/build-html.mjs --dev",
     "dev": "vite",
@@ -25,7 +25,7 @@
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "sanitize-html": "^2.18.2",
+    "sanitize-html": "2.17.5",
     "sharp": "^0.34.4",
     "zod": "^4.6.7"
   },
