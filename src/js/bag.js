@@ -148,7 +148,7 @@ function requestCheckout() {
   }
 
   // No payment provider is configured: hand the bag to the contact form so a
-  // person can confirm availability and send a secure payment link.
+  // person can confirm availability and delivery details.
   session.set(CHECKOUT_KEY, {
     items: bag.items.map(({ id, qty }) => {
       const product = byId.get(id);

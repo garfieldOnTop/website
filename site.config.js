@@ -1,5 +1,6 @@
 /**
- * Single source of truth for brand, deployment URL and page metadata.
+ * Single source of truth for brand, deployment URL and page metadata for the
+ * legacy static GitHub Pages build (npm run build:pages).
  *
  * The canonical URL and base path adapt to the host:
  *   - GitHub Pages project site: https://<owner>.github.io/<repo>/ (the default)
@@ -8,6 +9,10 @@
  * Override with SITE_URL and BASE_PATH environment variables at build time
  * (for a custom domain, for example). VERCEL_PROJECT_PRODUCTION_URL is used
  * automatically on Vercel when present.
+ *
+ * Merchant details that have not been confirmed are intentionally left empty:
+ * the legacy build only states the brand, the country (Estonia) and that this
+ * is a small handmade candle and flower business.
  */
 const PAGES_URL = 'https://garfieldontop.github.io/website';
 const onVercel = process.env.VERCEL === '1' || process.env.VERCEL === 'true';
@@ -32,22 +37,34 @@ export const site = {
   name: 'MercyAmoure',
   url: deploymentUrl,
   base: normalizeBase(process.env.BASE_PATH || (onVercel ? '/' : '/website/')),
-  locale: 'en_DK',
+  locale: 'en_EE',
   email: 'hello@mercyamoure.com',
-  phone: '+45 33 12 00 00',
+  phone: '',
   address: {
-    street: 'Vesterbro',
-    city: 'Copenhagen',
-    postalCode: '1620',
-    country: 'Denmark',
-    countryCode: 'DK',
+    street: '',
+    city: '',
+    postalCode: '',
+    country: 'Estonia',
+    countryCode: 'EE',
   },
   social: {
-    instagram: 'https://www.instagram.com/',
-    pinterest: 'https://www.pinterest.com/',
+    instagram: '',
+    pinterest: '',
   },
-  founded: '2019',
   ogImage: '/assets/og-image.jpg',
+};
+
+const storeSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'Store',
+  name: 'MercyAmoure',
+  url: site.url + '/',
+  image: site.url + '/assets/og-image.jpg',
+  logo: site.url + '/icon-512.png',
+  description:
+    'Small Estonian handmade candle and flower business. Seasonal flowers and small-batch candles, made by hand.',
+  email: site.email,
+  currenciesAccepted: 'EUR',
 };
 
 export const pages = [
@@ -55,40 +72,18 @@ export const pages = [
     slug: 'index',
     title: 'MercyAmoure — Hand-tied flowers & slow-poured candles',
     description:
-      'Hand-tied bouquets and small-batch candles, made in our Copenhagen atelier. Thoughtful flowers and scents for the moments that deserve more than a card.',
+      'Hand-tied bouquets and small-batch candles, made by hand in Estonia. Thoughtful flowers and scents for the moments that deserve more than a card.',
     nav: 'home',
     priority: '1.0',
     changefreq: 'weekly',
     preloadImage: '/assets/img/hero-1400.webp',
-    schema: {
-      '@context': 'https://schema.org',
-      '@type': 'Store',
-      name: 'MercyAmoure',
-      url: site.url + '/',
-      image: site.url + '/assets/og-image.jpg',
-      logo: site.url + '/icon-512.png',
-      description:
-        'Floral atelier and candle house in Copenhagen. Hand-tied bouquets and small-batch candles delivered across Europe.',
-      email: site.email,
-      telephone: site.phone,
-      priceRange: '€€',
-      currenciesAccepted: 'EUR',
-      paymentAccepted: 'Credit card, Apple Pay, MobilePay',
-      address: {
-        '@type': 'PostalAddress',
-        streetAddress: site.address.street,
-        addressLocality: site.address.city,
-        postalCode: site.address.postalCode,
-        addressCountry: site.address.countryCode,
-      },
-      sameAs: [site.social.instagram, site.social.pinterest],
-    },
+    schema: storeSchema,
   },
   {
     slug: 'shop',
     title: 'Shop flowers, candles & gifts — MercyAmoure',
     description:
-      'Browse the MercyAmoure collection: seasonal hand-tied bouquets, small-batch candles and considered gift sets. Delivered across the EU.',
+      'Browse the MercyAmoure collection: seasonal hand-tied bouquets, small-batch candles and considered gift sets.',
     nav: 'shop',
     priority: '0.9',
     changefreq: 'weekly',
@@ -97,7 +92,7 @@ export const pages = [
     slug: 'about',
     title: 'Our atelier — flowers and candles made slowly | MercyAmoure',
     description:
-      'Meet the florists and chandlers behind MercyAmoure. Seasonal stems, slow-poured wax and a small studio in Vesterbro, Copenhagen.',
+      'Meet the makers behind MercyAmoure. Seasonal stems, slow-poured wax and a small handmade candle and flower business in Estonia.',
     nav: 'about',
     priority: '0.7',
     changefreq: 'monthly',
@@ -106,7 +101,7 @@ export const pages = [
     slug: 'contact',
     title: 'Contact the atelier — MercyAmoure',
     description:
-      'Questions about an order, a wedding or a gift? Write to the MercyAmoure atelier in Copenhagen. We reply within one working day.',
+      'Questions about an order, a wedding or a gift? Write to the MercyAmoure atelier in Estonia and we will get back to you as soon as we can.',
     nav: 'contact',
     priority: '0.6',
     changefreq: 'monthly',
@@ -115,7 +110,7 @@ export const pages = [
     slug: 'privacy',
     title: 'Privacy policy — MercyAmoure',
     description:
-      'How MercyAmoure collects, uses and protects your personal data, the legal bases we rely on, and the rights you have under the GDPR.',
+      'How MercyAmoure handles personal data, the legal bases we rely on, and the rights you have under the GDPR. Draft template.',
     priority: '0.3',
     changefreq: 'yearly',
   },
@@ -123,7 +118,7 @@ export const pages = [
     slug: 'terms',
     title: 'Terms & conditions — MercyAmoure',
     description:
-      'The terms that apply when you order from MercyAmoure: prices, delivery, the 14-day right of withdrawal, returns and our responsibilities.',
+      'The terms that apply when you order from MercyAmoure: prices, delivery, withdrawal rights, returns and our responsibilities. Draft template.',
     priority: '0.3',
     changefreq: 'yearly',
   },

@@ -3,12 +3,14 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "MercyAmoure — a floral atelier and candle house. Hand-tied bouquets and small-batch candles for the moments that matter.",
+  "description": "MercyAmoure — a floral atelier and candle house. Hand-tied bouquets and small-batch candles, with a server-rendered storefront and secure admin CMS.",
   "scripts": {
     "predev": "node scripts/build-html.mjs --dev",
     "dev": "vite",
-    "prebuild": "node scripts/build-html.mjs --prod",
-    "build": "vite build",
+    "dev:server": "node server/local.js",
+    "start": "node server/local.js",
+    "build": "vite build --config vite.public.config.js && vite build --config vite.admin.config.js",
+    "build:pages": "node scripts/build-html.mjs --prod && vite build",
     "preview": "vite preview --port 4173",
     "images": "node scripts/optimize-images.mjs",
     "check:links": "node scripts/check-links.mjs",
@@ -17,12 +19,20 @@
   },
   "dependencies": {
     "gsap": "^3.13.0",
-    "lenis": "^1.3.11"
+    "hono": "^5.0.3",
+    "lenis": "^1.3.11",
+    "lucide-react": "^1.93.0",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sanitize-html": "^2.18.2",
+    "sharp": "^0.34.4",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@electric-sql/pglite": "^0.6.3",
     "playwright": "^1.66.0",
-    "sharp": "^0.34.4",
     "vite": "^7.1.7"
   }
 }

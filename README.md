@@ -1,189 +1,162 @@
 # MercyAmoure
 
-A production-minded storefront for a fictional floral atelier and candle house in Copenhagen. Eight pages, a working bag and wishlist, considered motion, and no framework.
+MercyAmoure is a small Estonian handmade candle and flower business. This repository contains its public storefront and a secure, persistent admin CMS at `/admin`, built to run as one Vercel Function backed by PostgreSQL.
 
-**Live site (GitHub Pages):** https://garfieldontop.github.io/website/
+Only confirmed facts are seeded by default: the brand name `MercyAmoure`, the country `Estonia`, and that it is a small handmade candle and flower business. Address, phone, registration or VAT numbers, payment details, delivery prices and product safety classifications are left empty or marked as drafts for the owner to complete. Ordering is disabled before launch.
 
-**Vercel-ready:** import the repository — the build detects Vercel, serves from the domain root and adapts its canonical URLs automatically.
-
-![MercyAmoure homepage — editorial hero with candle and roses](docs/preview.jpg)
-
-> **Demonstration content.** MercyAmoure is a design and engineering showcase. The brand, products, prices, address, phone number, email address and legal documents are examples, not a real shop. No payment is taken and no order is fulfilled.
+**Vercel site:** https://mercyamore.vercel.app  
+**Admin:** https://mercyamore.vercel.app/admin  
+**Legacy static site (GitHub Pages):** https://garfieldontop.github.io/website/
 
 ---
 
 ## What is here
 
-- **Eight static pages** — home, shop, atelier (about), contact, privacy, terms, cookie policy and a custom 404.
-- **A real client-side bag** — add/remove, quantities, persisted in `localStorage`, with a wishlist and a live count in the header.
-- **Shop filtering and search** — category filters, price-aware product cards and an accessible search dialog.
-- **Editorial design** — warm ivory, blush and burgundy; self-hosted Fraunces and Manrope; asymmetric layouts and a dark, textured footer.
-- **Motion with restraint** — GSAP scroll reveals, hero parallax and page transitions; Lenis for smooth scrolling. Everything is disabled under `prefers-reduced-motion` and when JavaScript fails.
-- **Consent-gated analytics** — no analytics script is loaded until the visitor accepts. Global Privacy Control and Do Not Track are honoured.
-- **Forms that work without a backend** — honeypot, time trap and rate limiting; posts to a configurable endpoint or falls back to a pre-filled email.
-- **Built-in quality gates** — internal link checker, WCAG contrast checker, and Playwright + axe accessibility checks with screenshots.
+### Public storefront
 
-## Stack
+- Server-rendered pages for home, shop, about, contact, FAQ, delivery, and legal documents (privacy, terms, cookies, delivery policy, returns & complaints), all fed from the CMS database.
+- Catalogue management: products, draft/publish status, categories seeded as Candles, Flowers, Tulips, Gift Sets and Seasonal Collections, multi-image galleries, variations, availability, featured and bestseller flags.
+- Pricing and promotions with scheduled percentage/fixed discounts, badges, preview, history, non-stacking rules by default and an optional pricing estimator. The estimator’s assumed 20% ettevõtluskonto rate is an editable, clearly-labelled estimate and never changes product prices.
+- Editable homepage, hero, about and contact content, section visibility, and a launch announcement (`Launching Summer 2027`) with optional countdown and dismiss.
+- Legal pages are seeded rich-text draft templates for Estonian/EU/GDPR review; FAQ items are seeded as drafts with empty answers until the owner fills them in.
+- Ordering stays closed until the website status is `live`, checkout is explicitly enabled, and (for payment-link mode) a valid `https://` payment link is configured. Tax and payment wording is only shown once configured.
+- Online `/theme.css`, `/sitemap.xml` and `/robots.txt` reflect published CMS settings; `/preview/:target` renders drafts inside the admin iframe only.
+
+### Admin CMS (`/admin`)
+
+Sidebar sections: Overview, Products, Categories, Media Library, Pricing & Discounts, Website Content, Shipping & Delivery, Legal & Policies, Safety & Compliance, Website Settings, Security and Logout.
+
+- Premium responsive interface with light/dark mode, notifications, confirmation dialogs, search/filter/sort, empty and loading states, validation, unsaved-change guards, rich-text editing and draft previews.
+- Media Library with multi-file drag-and-drop upload, Sharp WebP conversion, dimensions/size, alt text, rename/replace/delete and in-use warnings before deleting referenced images.
+- Safety & Compliance: SDS document upload and tracking linked to products, wax or fragrance oils, with supplier, date, notes and missing-document checks; CLP label records with classification, H/P statements, allergens, pictograms, fire instructions, artwork, review state and explicit placeholders rather than invented classifications.
+- Security: sessions list/revoke, password change, audit log filter, JSON backup export (optional media binaries as base64), and guided first-run setup.
+
+## Security model
+
+- Real server-side authentication. Passwords are hashed with salted **scrypt** (`N=16384, r=8, p=1`, 64-byte key); passwords must be at least 12 characters with letters and digits. Password changes invalidate other sessions and rotate the CSRF token.
+- Sessions use an opaque random token stored only as a SHA-256 hash in the database. The cookie `ma_admin_session` is `HttpOnly`, `SameSite=Strict`, `Path=/`, and `Secure` over HTTPS; sessions expire after 12 hours by default (`SESSION_HOURS`, 1–24).
+- CSRF token returned to the authenticated SPA and required in `X-CSRF-Token` on state-changing admin requests; same-origin checks on login/setup; login rate limited per IP and per email (10 attempts per 15 minutes), setup rate limited as well.
+- Authorization is enforced on the server for every admin API route; `/admin` is a static shell that contains no data or secrets. API responses are `no-store`.
+- Strict Content-Security-Policy on public pages, previews and the admin SPA; `X-Frame-Options: DENY` except same-origin draft previews (`SAMEORIGIN` + `frame-ancestors 'self'`); `nosniff`, referrer, permissions and COOP headers; HSTS on HTTPS. Admin routes are `noindex, nofollow`.
+- Input validation/normalization, parameterised SQL, HTML sanitisation for rich text, image signature/format validation (JPEG/PNG/WebP/GIF/AVIF/HEIC input converted to WebP, max 8 MB) and size limits for uploaded safety files (3.5 MB).
+- Audit log for sign-ins, content changes, media, backups and security events. Errors never return stack traces, secrets, passwords or tokens.
+- Secrets come only from server environment variables (`.env` locally, Vercel project settings in production). `.env` is gitignored and `.env.example` lists variable names without values.
+- Backups: JSON export from Security (content/settings/catalogue/history; optional media binaries) and `pg_dump` for full PostgreSQL backups.
+
+## Architecture and stack
 
 | Concern | Choice |
 | --- | --- |
-| Build | Vite 7, vanilla ES modules |
-| Pages | Generated at build time from HTML partials and content files |
-| Styling | One hand-written CSS design system (`src/styles/main.css`) |
-| Motion | GSAP 3 + Lenis |
-| Images | Sharp-generated responsive WebP/JPEG at build-prep time |
-| Tests | Playwright, `@axe-core/playwright` |
-| Hosting | GitHub Pages via GitHub Actions |
+| Runtime API + SSR | [Hono](https://hono.dev/) in a single Vercel Function (`api/index.js` → `server/entry.js`) |
+| Public client | Vite 7 vanilla ES module bundle (`src/public/`), locally hosted Fraunces + Manrope |
+| Admin SPA | React 19 + Vite, built into `dist/admin/` by `vite.admin.config.js` |
+| Database | PostgreSQL via `pg` when `DATABASE_URL` is set; PGlite (`.data/pglite`) locally |
+| Media storage | Image binaries stored in the database (`media.data`), served through `/api/media/:id/file`; seed images remain static under `/assets/img/` |
+| Image processing / files | `sharp` converts uploads to WebP; documents stored in DB after validation |
+| Validation / sanitising | `zod`, custom normalizers, `sanitize-html` |
+| Legacy static build | Vite multi-page build + `scripts/build-html.mjs` for GitHub Pages (`npm run build:pages`) |
+| Hosting | Vercel (storefront + admin + API), GitHub Pages workflow kept for the legacy static site |
 
-No UI framework, no runtime dependencies beyond GSAP and Lenis. The production bundle is roughly 48 KB of CSS and 172 KB of JS before gzip.
+Vercel routing lives in `vercel.json`: `/api/:path*` is rewritten to the function with an `__api` marker, clean and `.html` page URLs, legal slugs, previews, theme CSS, sitemap and robots are rewritten with `__page` markers, and `/(.*)` falls back to the server-rendered 404. `normalizeRequest()` in `server/entry.js` turns those markers back into real request paths. The existing query string is combined with rewrite destination parameters.
 
-## Getting started
+## Local development
 
 Requires Node 20 or newer (CI uses Node 22).
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
-npm run build      # generates pages, bundles to dist/
-npm run preview    # serve dist/ at http://localhost:4173/website/
+npm run build        # public client + admin SPA into dist/
+npm start            # http://localhost:3000, admin at /admin
 ```
 
-`npm run dev` and `npm run build` first run `scripts/build-html.mjs`, which assembles the root `*.html` entry points from `src/content`, `src/partials` and `src/data/products.js`. Those generated root HTML files are ignored by git; edit the sources, not the output.
+Useful scripts:
 
-### Quality checks
+| Script | Purpose |
+| --- | --- |
+| `npm run build` | Vercel build: public Vite client and admin SPA |
+| `npm start` / `npm run dev:server` | Local Node server using built assets |
+| `npm run dev` | Legacy static site dev server (Vite) |
+| `npm run build:pages` | Legacy static GitHub Pages build (also runs link/contrast inputs) |
+| `npm run check:links`, `npm run check:contrast` | Legacy static link and contrast checks against `dist/` after `build:pages` |
+| `npm run images` | Legacy image optimisation / OG image / favicon generation from `assets-src/` |
 
-Run these after a production build:
+Local data persists in `.data/pglite` (PGlite) and is gitignored. Do not delete or edit `.data/` while the server is running; stop the server first. The database schema and seed run automatically on first connect.
 
-```bash
-npm run check:links     # every internal href, asset and #anchor across dist/
-npm run check:contrast  # WCAG AA check of the colour pairs used in the design
-npm run test:a11y       # axe audit at desktop + mobile, screenshots, interaction smoke tests
-```
+### First-run setup
 
-`test:a11y` needs a Playwright browser (`npx playwright install chromium`). Screenshots and `tests/report.json` are written to `tests/`, which is git-ignored.
+1. Start the server and open `/admin` (or `http://localhost:3000/admin`).
+2. When no administrator exists, the admin shows a one-time setup screen. Create the first admin with an email and a strong password (12+ characters, letters and digits). Set `SETUP_TOKEN` if you want setup to require a token; this is recommended on public deployments.
+3. After one admin exists, `/api/admin/setup` returns a conflict and only sign-in is possible.
+
+PGlite works for local development only; it is not used on Vercel. Local uploads and CMS data live in the database and survive restarts and rebuilds.
+
+## Environment variables
+
+Copy `.env.example` to `.env` for local development. Never commit `.env`; production values belong in Vercel Project Settings.
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes on Vercel | PostgreSQL connection string. When unset locally, PGlite is used; when unset on Vercel, the app shows a `DB_NOT_CONFIGURED` holding screen and admin status reports the same |
+| `DATABASE_SSL` | Optional | `strict` verifies the Postgres TLS certificate; `disable` turns TLS off (local Postgres). Unset uses TLS unless the URL specifies `sslmode` or points at localhost |
+| `SETUP_TOKEN` | Optional, recommended on public deployments | One-time token required when creating the first administrator |
+| `SESSION_HOURS` | Optional | Admin session lifetime in hours (default 12, clamped 1–24) |
+| `SITE_URL` | Optional | Public origin used for canonical/OG URLs and sitemap, e.g. `https://mercyamoure.vercel.app` |
+| `DATA_DIR` | Local only | PGlite data directory (default `.data`) |
+| `PORT` | Local only | Local HTTP port (default 3000) |
+
+The `VITE_*` variables in `.env.example` are public build-time values used only by the legacy `build:pages` site. Never put secrets in them; the server never reads them.
+
+## Deploying to Vercel
+
+1. Import the repository in Vercel. `vercel.json` sets the build command to `npm run build`, output to `dist`, and includes `dist/.vite/manifest.json` in the `api/index.js` function bundle so server-rendered pages reference the hashed public assets.
+2. Provision PostgreSQL (for example Neon, Supabase or Vercel Postgres) and add `DATABASE_URL` (and TLS settings if needed) to the project’s environment variables. Add `SETUP_TOKEN` and, for a custom domain, `SITE_URL`. Uploaded media and CMS data are stored in this database, which is required for persistence across serverless invocations.
+3. Deploy. The function creates/migrates the schema and seeds defaults on first connection. If no `DATABASE_URL` is configured, the public site and `/api/admin/status` show the `DB_NOT_CONFIGURED` state instead of crashing.
+4. Open `https://<your-domain>/admin`, complete first-run setup, and verify content in `/admin`. Ordering remains closed until you publish `status: live` and explicitly enable checkout in Website Settings.
+5. Configure backups (`pg_dump`) according to your database provider’s retention plan. Take a JSON backup from Security before large edits if desired.
+
+Vercel rewrites both clean and `.html` URLs (`/shop` and `/shop.html`, `/privacy` and `/privacy.html`, etc.) to the Hono app, and serves `/assets/*`, `/fonts/*` and `/admin/assets/*` directly from `dist/` with immutable caching. Static `dist/robots.txt` and `dist/sitemap.xml` are intentionally not committed; the server generates both dynamically.
+
+### Legacy GitHub Pages deployment
+
+The original static demonstration site is still built by `.github/workflows/deploy.yml` on every push to `main`: it runs `npm run build:pages`, then `check:links` and `check:contrast`, and publishes `dist/` to GitHub Pages. `build:pages` writes generated root `*.html` files plus `public/robots.txt`, `public/sitemap.xml` and `public/site.webmanifest`; the generated outputs are gitignored. Legacy copy is kept free of fictional address/phone/payment claims; its legal pages are marked as draft templates too. The Vercel build (`npm run build`) does not run `build:pages`.
 
 ## Project structure
 
 ```
-site.config.js            Brand, canonical URL, base path, page titles/descriptions, schema
-vite.config.js            Multi-page build inputs, base path, dev/preview ports
-src/
-  content/*.html          Page bodies (one file per page, front-matter-free HTML)
-  partials/               head, header, footer, consent banner, shared SVG icons
-  data/products.js        Catalogue, categories, prices, image alt text
-  styles/main.css         Design tokens, layout, components, motion, print styles
-  styles/fonts.css        Self-hosted @font-face declarations
-  js/                     store, ui, bag, wishlist, menu, search, forms, shop, motion, analytics
-  assets/icons/           Source SVGs for the wordmark and interface icons
-public/                   Static files copied verbatim: fonts, images, favicons, sitemap, robots, _headers
-scripts/
-  build-html.mjs          Page generator: meta, OG/Twitter tags, CSP, sitemap, robots, manifest
-  optimize-images.mjs     Responsive WebP/JPEG generation and OG image composition
-  check-links.mjs         Crawls dist/ and verifies links, assets and anchors
-  check-contrast.mjs      Computes contrast ratios for the palette pairs
-  a11y.mjs                Playwright smoke test, axe audit, screenshots
-assets-src/               Original photography and fetch scripts (not shipped)
+api/index.js              Vercel Function entry (re-exports server/entry.js)
+vercel.json               Rewrites, headers (admin CSP), function includeFiles, caching
+server/
+  app.js                  Hono app: security headers, public API, admin API, SSR pages
+  entry.js                Manifest asset lookup + Vercel query-marker routing
+  config.js               Env-driven configuration
+  db.js                   Postgres / PGlite drivers, migrations and seed
+  schema.js               Database tables
+  defaults.js             Neutral seeded content (Estonia-only business facts)
+  auth.js                 scrypt passwords, session cookie, CSRF helpers, rate limits
+  media.js                Sharp WebP processing, media CRUD helpers
+  content.js, pricing.js  Public site data and price calculation rules
+  render.js               Server-side HTML rendering and theming
+  normalize.js, sanitize.js, errors.js
+  local.js                Local static + app HTTP server
+admin/                    React admin SPA source, built to dist/admin
+src/public/               Public storefront client bundle source (CSS + JS)
+src/content/, src/partials/, src/js/, src/data/, src/styles/
+                          Legacy static GitHub Pages site source
+public/                   Static images, fonts, icons copied verbatim
+scripts/                  Legacy build, image, link and contrast checks
+dist/                     Build output (gitignored)
+.data/                    Local PGlite database (gitignored)
 ```
 
-## Editing the site
+## Content and compliance notes
 
-### Brand, URL and page metadata
-
-`site.config.js` is the single source of truth. `site.base` must match the deployment path (`/website/` for a GitHub Pages project site). If you move to a custom domain, update `site.url`, `site.base`, `vite.config.js`, `public/robots.txt` and regenerate the build.
-
-### Products
-
-Edit `src/data/products.js`. Prices are integer cents. Each product needs an `image` key matching a `public/assets/img/<name>-*.webp` set and descriptive `alt` text. The generator uses the same file for the shop grid, featured products, the bag and structured metadata.
-
-### Page copy
-
-Page bodies live in `src/content/`. Shared chrome lives in `src/partials/`. Titles, descriptions and navigation are in `site.config.js`. Rebuild to regenerate the root HTML.
-
-### Images
-
-Drop originals into `assets-src/selected/`, update the mapping in `scripts/optimize-images.mjs` if needed, then run:
-
-```bash
-npm run images
-```
-
-The script writes responsive WebP and JPEG variants, a 1200×630 social preview and the favicon set. Keep new photography licensed for commercial use and add it to `CREDITS.md`.
-
-### Fonts
-
-Fraunces and Manrope are self-hosted as WOFF2 in `public/fonts/` (SIL Open Font License). Add or replace files there and update `src/styles/fonts.css`. No third-party font requests are made at runtime.
-
-## Configuration
-
-Copy `.env.example` to `.env` for local overrides. Only `VITE_*` values are exposed, and they are compiled into the public bundle — **never put a secret in one**.
-
-| Variable | Purpose | If unset |
-| --- | --- | --- |
-| `VITE_FORM_ENDPOINT` | JSON POST endpoint for contact and newsletter forms (Formspree, Web3Forms, your own) | The form opens a pre-filled email to the atelier |
-| `VITE_ANALYTICS_DOMAIN` | Plausible domain, loaded only after consent | No analytics are loaded |
-| `VITE_ANALYTICS_SCRIPT` | Self-hosted, Plausible-compatible script URL | `https://plausible.io/js/script.js` |
-| `VITE_CHECKOUT_URL` | Stripe Payment Link / hosted checkout | The bag hands off to the contact form |
-
-On GitHub, set the same names as **repository variables** (Settings → Secrets and variables → Actions → Variables). The deploy workflow passes them to the build. On Vercel, add them under **Project → Settings → Environment Variables**. They are public by design; use repository or project *secrets* only for anything that must never reach the browser, and note that the site has no server-side code to consume them.
-
-Two optional build-time overrides are read from the shell or CI environment (not from `.env`): `SITE_URL` sets the canonical origin for a custom domain, and `BASE_PATH` sets the sub-path (default `/website/`, or `/` on Vercel). Vercel is detected automatically through its system environment variables.
-
-### Analytics and consent
-
-The consent banner stores a choice in `localStorage`. Analytics load only after “Accept analytics”; “Essential only” keeps the site fully functional. Visitors with Global Privacy Control or Do Not Track enabled are treated as having declined. The cookie policy describes the storage used. Update `VITE_ANALYTICS_DOMAIN` before launch and review the policy if you add any other third party.
-
-### Security posture
-
-- HTTPS is enforced by GitHub Pages and Vercel (with HSTS on Vercel and `_headers` on hosts that support it).
-- A strict `Content-Security-Policy` is generated for production and only widens for origins you configure. `frame-ancestors` is omitted from the meta tag because browsers ignore it there; Vercel's `X-Frame-Options: DENY` and `_headers` cover clickjacking on header-capable hosts.
-- No secrets, API keys or payment credentials exist in the front end.
-- Contact and newsletter forms use a honeypot, a minimum completion time and a local rate limit. These reduce casual spam; they are not a substitute for server-side validation at your form provider.
-- `vercel.json` adds security headers and long-lived caching for hashed assets. `public/_headers` does the same for Netlify and Cloudflare Pages; GitHub Pages ignores it.
-
-## Deployment
-
-The workflow in `.github/workflows/deploy.yml` builds and deploys on every push to `main`:
-
-1. Install with `npm ci`.
-2. Build, then run the link and contrast checks (the deploy fails if either does).
-3. Upload `dist/` and publish with GitHub Pages.
-
-One-time setup: in the repository, open **Settings → Pages** and set **Source** to **GitHub Actions**. The site is served from `https://<owner>.github.io/website/`.
-
-### Vercel
-
-1. Import `garfieldOnTop/website` at [vercel.com/new](https://vercel.com/new). Vercel reads `vercel.json` and uses `npm run build` with `dist` as the output directory.
-2. Deploy. The build detects Vercel, sets the base path to `/`, and uses the project's production domain for canonical URLs, Open Graph tags, the sitemap and `robots.txt`.
-3. If you attach a custom domain, set `SITE_URL` to that origin in the project's environment variables and redeploy (for example `SITE_URL=https://mercyamoure.com`). `BASE_PATH` should stay unset unless the site is served from a sub-path.
-4. Add the public `VITE_*` values (form endpoint, analytics domain, checkout link) in **Settings → Environment Variables**.
-
-`vercel.json` supplies security headers (including `X-Frame-Options`, which meta CSP cannot enforce), immutable caching for hashed assets and revalidation for HTML. Vercel serves `404.html` automatically for unknown routes. The GitHub Pages workflow is unaffected.
-
-The 404 page's `<base>` tag is generated from the deployment base path, so its relative links work at arbitrary missing URLs on both hosts. If you change `BASE_PATH`, no manual edit is needed.
-
-## Accessibility, performance and SEO
-
-- Semantic landmarks, a skip link, visible focus styles, labelled controls and live regions for bag/search updates.
-- Tested with axe at 1440 px and 390 px: zero violations across the page set.
-- Contrast checked against WCAG AA (4.5:1 for body text, large-text rules where applicable).
-- Responsive images with `srcset`/`sizes`, explicit dimensions where layout depends on them, lazy loading below the fold and a preloaded hero.
-- Full `prefers-reduced-motion` support, including Lenis and GSAP.
-- Unique titles and descriptions, canonical URLs, Open Graph/Twitter cards, a generated social image, JSON-LD for the store, `sitemap.xml`, `robots.txt`, a web manifest and a full favicon set.
-- Custom 404 with recovery links.
-
-## Placeholder details to replace before any real launch
-
-- [ ] Brand story, product names, prices and copy (all fictional).
-- [ ] `hello@mercyamoure.com`, `+45 33 12 00 00`, Vesterbro address and social links.
-- [ ] Legal pages: privacy, terms and cookie policy are templates, not legal advice. Have them reviewed for your jurisdiction and actual processors.
-- [ ] `VITE_FORM_ENDPOINT`, `VITE_ANALYTICS_DOMAIN` and, if selling, `VITE_CHECKOUT_URL`.
-- [ ] Photography: replace with your own or keep the credited Pexels images.
-- [ ] Company registration, VAT number, delivery and returns terms.
-
-## Credits
-
-Photography, fonts and third-party licences are listed in [CREDITS.md](CREDITS.md).
+- Business defaults state only MercyAmoure, Estonia, and that it is a small handmade candle and flower business. Fill in the real address, email, phone, registration/VAT details and social links in **Website Settings** before launch.
+- Legal documents (privacy, terms, cookies, delivery policy, returns & complaints) are draft templates with visible draft notices and placeholders. They are not legal advice; have them reviewed for Estonian/EU/GDPR requirements.
+- FAQ entries are seeded as unpublished drafts with empty answers.
+- Product safety documents and CLP labels are record-keeping tools. Do not guess hazard classifications, H/P statements or allergens; enter only values confirmed by your supplier documentation or qualified advisor, and mark labels reviewed once checked.
+- The pricing estimator’s 20% ettevõtluskonto rate is an editable assumption and not tax advice; verify current rates with the Estonian Tax and Customs Board or an advisor.
+- Photography is from Pexels under the Pexels License; the social preview was recomposed for the Estonian wording. Fonts are Fraunces and Manrope under the SIL Open Font License. See [CREDITS.md](CREDITS.md).
 
 ## Licence
 
-The source code is provided for demonstration and portfolio use. Photography remains under the Pexels License and fonts under the SIL Open Font License; see `CREDITS.md`. The MercyAmoure name, copy and visual identity are fictional and not a registered trademark.
+Source code in this repository is provided for MercyAmoure’s use. Third-party photography, fonts and libraries remain under their respective licences listed in `CREDITS.md`.

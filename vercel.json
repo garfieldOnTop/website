@@ -3,12 +3,78 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "cleanUrls": false,
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "dist/.vite/manifest.json"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "/api?__api=:path*" },
+    { "source": "/admin", "destination": "/admin/index.html" },
+    { "source": "/admin/", "destination": "/admin/index.html" },
+    { "source": "/preview/:target", "destination": "/api?__page=preview&__target=:target" },
+    { "source": "/", "destination": "/api?__page=home" },
+    { "source": "/index.html", "destination": "/api?__page=home" },
+    { "source": "/shop", "destination": "/api?__page=shop" },
+    { "source": "/shop.html", "destination": "/api?__page=shop" },
+    { "source": "/about", "destination": "/api?__page=about" },
+    { "source": "/about.html", "destination": "/api?__page=about" },
+    { "source": "/contact", "destination": "/api?__page=contact" },
+    { "source": "/contact.html", "destination": "/api?__page=contact" },
+    { "source": "/faq", "destination": "/api?__page=faq" },
+    { "source": "/faq.html", "destination": "/api?__page=faq" },
+    { "source": "/delivery", "destination": "/api?__page=delivery" },
+    { "source": "/delivery.html", "destination": "/api?__page=delivery" },
+    {
+      "source": "/privacy",
+      "destination": "/api?__page=legal&__slug=privacy"
+    },
+    {
+      "source": "/privacy.html",
+      "destination": "/api?__page=legal&__slug=privacy"
+    },
+    {
+      "source": "/terms",
+      "destination": "/api?__page=legal&__slug=terms"
+    },
+    {
+      "source": "/terms.html",
+      "destination": "/api?__page=legal&__slug=terms"
+    },
+    {
+      "source": "/cookies",
+      "destination": "/api?__page=legal&__slug=cookies"
+    },
+    {
+      "source": "/cookies.html",
+      "destination": "/api?__page=legal&__slug=cookies"
+    },
+    {
+      "source": "/delivery-policy",
+      "destination": "/api?__page=legal&__slug=delivery-policy"
+    },
+    {
+      "source": "/delivery-policy.html",
+      "destination": "/api?__page=legal&__slug=delivery-policy"
+    },
+    {
+      "source": "/returns",
+      "destination": "/api?__page=legal&__slug=returns"
+    },
+    {
+      "source": "/returns.html",
+      "destination": "/api?__page=legal&__slug=returns"
+    },
+    { "source": "/theme.css", "destination": "/api?__page=theme" },
+    { "source": "/sitemap.xml", "destination": "/api?__page=sitemap" },
+    { "source": "/robots.txt", "destination": "/api?__page=robots" },
+    { "source": "/(.*)", "destination": "/api?__page=notfound" }
+  ],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
         { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "X-Frame-Options", "value": "DENY" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
         {
           "key": "Permissions-Policy",
@@ -20,6 +86,46 @@
           "value": "max-age=63072000; includeSubDomains"
         }
       ]
+    },
+    {
+      "source": "/admin",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'"
+        },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "Cache-Control", "value": "no-cache" }
+      ]
+    },
+    {
+      "source": "/admin/",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'"
+        },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "Cache-Control", "value": "no-cache" }
+      ]
+    },
+    {
+      "source": "/admin/index.html",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'"
+        },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "Cache-Control", "value": "no-cache" }
+      ]
+    },
+    {
+      "source": "/admin/:path*",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
     },
     {
       "source": "/assets/(.*)",
@@ -34,9 +140,9 @@
       ]
     },
     {
-      "source": "/(.*).html",
+      "source": "/admin/assets/(.*)",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
       ]
     }
   ]

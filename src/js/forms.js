@@ -191,7 +191,7 @@ function prefillContact(form) {
   if (checkout && Array.isArray(checkout.items) && Date.now() - (checkout.createdAt || 0) < 2 * 60 * 60 * 1000) {
     const textarea = form.querySelector('[name="message"]');
     if (textarea && !textarea.value) {
-      textarea.value = `I'd like to order:\n${checkout.items.map((line) => `· ${line}`).join('\n')}\n\nPlease send me a payment link and confirm delivery.`;
+      textarea.value = `I'd like to order:\n${checkout.items.map((line) => `· ${line}`).join('\n')}\n\nPlease confirm availability and delivery details.`;
       form.dataset.fromCheckout = 'true';
       if (select && !select.value) select.value = 'order';
     }

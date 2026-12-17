@@ -67,11 +67,11 @@ const overlay = Buffer.from(`
   </defs>
   <rect width="1200" height="630" fill="url(#wash)"/>
   <g fill="#f8ece6" font-family="Georgia, 'Times New Roman', serif">
-    <text x="72" y="150" font-family="Arial, Helvetica, sans-serif" font-size="17" letter-spacing="6" fill="#e7c9bf">MERCYAMOURE · COPENHAGEN</text>
+    <text x="72" y="150" font-family="Arial, Helvetica, sans-serif" font-size="17" letter-spacing="6" fill="#e7c9bf">MERCYAMOURE · ESTONIA</text>
     <text x="70" y="292" font-size="88">Love,</text>
     <text x="70" y="386" font-style="italic" font-size="88">in full bloom.</text>
     <text x="72" y="462" font-family="Arial, Helvetica, sans-serif" font-size="23" fill="#f3ded7">Hand-tied flowers and slow-poured candles,</text>
-    <text x="72" y="496" font-family="Arial, Helvetica, sans-serif" font-size="23" fill="#f3ded7">made in our Copenhagen atelier.</text>
+    <text x="72" y="496" font-family="Arial, Helvetica, sans-serif" font-size="23" fill="#f3ded7">made by hand in Estonia.</text>
   </g>
   <line x1="72" y1="540" x2="500" y2="540" stroke="#c89b8c" stroke-width="1" opacity="0.7"/>
   <text x="72" y="578" font-family="Arial, Helvetica, sans-serif" font-size="18" letter-spacing="3" fill="#e7c9bf">FLOWERS · CANDLES · GIFTS</text>

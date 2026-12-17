@@ -190,7 +190,7 @@ fs.writeFileSync(
     {
       name: 'MercyAmoure',
       short_name: 'MercyAmoure',
-      description: 'Hand-tied flowers and slow-poured candles from Copenhagen.',
+      description: 'Handmade candles and seasonal flowers from Estonia.',
       start_url: '.',
       scope: '.',
       display: 'standalone',

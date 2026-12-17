@@ -1,14 +1,23 @@
 # Dependencies and build output
 node_modules/
 dist/
+.vercel/
 
-# Local environment (only public, VITE_ prefixed values are ever read by the site)
+# Local environment and server secrets (only .env.example is committed)
 .env
 .env.*
 !.env.example
 
+# Local PGlite database, uploaded media and backups
+.data/
+
 # Generated pages (built from src/content + src/partials by scripts/build-html.mjs)
 /*.html
+
+# Legacy static build output written into public/ by scripts/build-html.mjs.
+# Vercel serves dynamic /robots.txt and /sitemap.xml from the Hono app instead.
+/public/robots.txt
+/public/sitemap.xml
 
 # Working files for image selection (originals can be re-fetched with the scripts)
 assets-src/
