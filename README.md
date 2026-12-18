@@ -92,7 +92,7 @@ PGlite works for local development only; it is not used on Vercel. Local uploads
 
 ## Environment variables
 
-Copy `.env.example` to `.env` for local development. Never commit `.env`; production values belong in Vercel Project Settings.
+Copy `.env.example` to `.env.local` (or `.env`) for local development; the server loads `.env.local` first, then `.env`, without overriding real environment variables. This repository is linked to a Neon project through `neon.ts` and the Neon CLI writes `DATABASE_URL` to `.env.local` (`neon env pull`). Never commit env files; production values belong in Vercel Project Settings.
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
