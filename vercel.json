@@ -68,6 +68,8 @@
     { "source": "/theme.css", "destination": "/api?__page=theme" },
     { "source": "/sitemap.xml", "destination": "/api?__page=sitemap" },
     { "source": "/robots.txt", "destination": "/api?__page=robots" },
+    { "source": "/unsubscribe", "destination": "/api?__page=unsubscribe" },
+    { "source": "/unsubscribe.html", "destination": "/api?__page=unsubscribe" },
     { "source": "/(.*)", "destination": "/api?__page=notfound" }
   ],
   "headers": [
@@ -85,6 +87,22 @@
           "key": "Strict-Transport-Security",
           "value": "max-age=63072000; includeSubDomains"
         }
+      ]
+    },
+    {
+      "source": "/unsubscribe",
+      "headers": [
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    },
+    {
+      "source": "/unsubscribe.html",
+      "headers": [
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "Cache-Control", "value": "no-store" }
       ]
     },
     {

@@ -43,6 +43,7 @@ const PAGE_FILES = {
   theme: '/theme.css',
   sitemap: '/sitemap.xml',
   robots: '/robots.txt',
+  unsubscribe: '/unsubscribe.html',
   notfound: '/__notfound__',
 };
 

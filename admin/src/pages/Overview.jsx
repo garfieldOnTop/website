@@ -16,6 +16,7 @@ import {
   Plus,
   RefreshCw,
   Scale,
+  Send,
   ShieldAlert,
   ShieldCheck,
   Smartphone,
@@ -30,11 +31,14 @@ import {
   Button,
   Card,
   EmptyState,
+  Field,
   IconButton,
   Notice,
   PageHeader,
+  RichTextEditor,
   Spinner,
   StatusPill,
+  TextInput,
   useConfirm,
   useToast,
 } from '../ui.jsx';
@@ -138,6 +142,12 @@ function Inbox({ initialUnread }) {
   const [tab, setTab] = useState('messages');
   const [messages, setMessages] = useState([]);
   const [subscribers, setSubscribers] = useState([]);
+  const [unsubscribed, setUnsubscribed] = useState([]);
+  const [newsletter, setNewsletter] = useState(null);
+  const [subject, setSubject] = useState('');
+  const [bodyHtml, setBodyHtml] = useState('');
+  const [sending, setSending] = useState(false);
+  const [composerError, setComposerError] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -145,9 +155,15 @@ function Inbox({ initialUnread }) {
     setLoading(true);
     setError('');
     try {
-      const [m, s] = await Promise.all([apiGet('/api/admin/messages'), apiGet('/api/admin/subscribers')]);
+      const [m, s, n] = await Promise.all([
+        apiGet('/api/admin/messages'),
+        apiGet('/api/admin/subscribers'),
+        apiGet('/api/admin/newsletter'),
+      ]);
       setMessages(m.messages || []);
       setSubscribers(s.subscribers || []);
+      setUnsubscribed(s.unsubscribed || []);
+      setNewsletter(n || null);
     } catch (err) {
       setError(err.message || 'Messages could not be loaded.');
     } finally {
@@ -188,22 +204,71 @@ function Inbox({ initialUnread }) {
     }
   };
 
-  const removeSubscriber = async (id, email) => {
+  const removeSubscriber = async (id, email, alreadyUnsubscribed = false) => {
     const ok = await confirm({
-      title: 'Remove this subscriber?',
-      message: `${email} will be removed from the newsletter list.`,
-      confirmLabel: 'Remove subscriber',
+      title: alreadyUnsubscribed ? 'Delete this unsubscribed record?' : 'Remove this subscriber?',
+      message: alreadyUnsubscribed
+        ? `${email} will be permanently deleted from the suppression list. They would be able to subscribe again later.`
+        : `${email} will be removed from the newsletter list and will not receive future newsletter emails.`,
+      confirmLabel: alreadyUnsubscribed ? 'Delete record' : 'Remove subscriber',
       tone: 'danger',
     });
     if (!ok.confirmed) return;
     try {
       await apiDelete(`/api/admin/subscribers/${id}`);
       setSubscribers((list) => list.filter((s) => s.id !== id));
-      toast.success('Subscriber removed.');
+      setUnsubscribed((list) => list.filter((s) => s.id !== id));
+      toast.success(alreadyUnsubscribed ? 'Unsubscribed record deleted.' : 'Subscriber removed.');
     } catch (err) {
       toast.error(err.message || 'Could not remove the subscriber.');
     }
   };
+
+  const sendNewsletter = async () => {
+    setComposerError('');
+    const cleanSubject = subject.trim();
+    const plain = bodyHtml
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (cleanSubject.length < 2) {
+      setComposerError('Please write a subject line.');
+      return;
+    }
+    if (plain.length < 5) {
+      setComposerError('Please write a short message for the newsletter.');
+      return;
+    }
+    const active = newsletter?.activeSubscribers ?? subscribers.length;
+    if (!active) {
+      setComposerError('There are no active newsletter subscribers to send to yet.');
+      return;
+    }
+    const ok = await confirm({
+      title: 'Send this newsletter?',
+      message: `This will email all ${active} active subscriber${active === 1 ? '' : 's'} right away. Every email automatically includes an Unsubscribe button, a fallback link and one-click unsubscribe headers. Unsubscribed addresses are skipped.`,
+      confirmLabel: `Send to ${active} subscriber${active === 1 ? '' : 's'}`,
+    });
+    if (!ok.confirmed) return;
+    setSending(true);
+    try {
+      const result = await apiPost('/api/admin/newsletter/send', { subject: cleanSubject, bodyHtml });
+      toast.success(result.message || 'Newsletter sent.');
+      setSubject('');
+      setBodyHtml('');
+      await load();
+    } catch (err) {
+      const detail = err.fields ? Object.values(err.fields).join(' ') : '';
+      const message = detail || err.message || 'The newsletter could not be sent.';
+      setComposerError(message);
+      toast.error(message);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const activeCount = newsletter?.activeSubscribers ?? subscribers.length;
 
   return (
     <Card
@@ -220,7 +285,7 @@ function Inbox({ initialUnread }) {
           <MessageSquare size={15} aria-hidden="true" /> Messages <span className="tab__badge">{messages.length}</span>
         </button>
         <button type="button" role="tab" aria-selected={tab === 'subs'} className={cx('subtab', tab === 'subs' && 'is-active')} onClick={() => setTab('subs')}>
-          <Users size={15} aria-hidden="true" /> Newsletter <span className="tab__badge">{subscribers.length}</span>
+          <Users size={15} aria-hidden="true" /> Newsletter <span className="tab__badge">{activeCount}</span>
         </button>
       </div>
       {error ? <Notice tone="danger">{error}</Notice> : null}
@@ -267,35 +332,122 @@ function Inbox({ initialUnread }) {
             Messages sent through the public contact form will appear here. Newsletter sign-ups are kept in the separate tab.
           </EmptyState>
         )
-      ) : subscribers.length ? (
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Email address</th>
-                <th>Subscribed</th>
-                <th aria-label="Actions" />
-              </tr>
-            </thead>
-            <tbody>
-              {subscribers.map((s) => (
-                <tr key={s.id}>
-                  <td className="mono">{s.email}</td>
-                  <td>{formatDateTime(s.createdAt)}</td>
-                  <td className="table__actions">
-                    <IconButton label={`Remove ${s.email}`} className="icon-btn--danger" onClick={() => removeSubscriber(s.id, s.email)}>
-                      <Trash2 size={15} />
-                    </IconButton>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
       ) : (
-        <EmptyState icon={Users} title="No newsletter subscribers yet">
-          Visitors who opt in through the website footer will be listed here. Only add people who have given consent.
-        </EmptyState>
+        <div className="newsletter-panel">
+          {newsletter && !newsletter.configured ? (
+            <Notice tone="warning" title="Newsletter sending is not connected yet">
+              Add <code>RESEND_API_KEY</code> and <code>MAIL_FROM</code> (and optionally <code>MAIL_REPLY_TO</code>) to the server environment, then redeploy. The composer and subscriber list work already, and every email will include the unsubscribe button automatically once sending is enabled.
+            </Notice>
+          ) : newsletter?.configured ? (
+            <Notice tone="success" title="Unsubscribe is automatic on every email">
+              Each email includes a visible Unsubscribe button, a plain-text fallback link and one-click unsubscribe headers. Unsubscribed addresses move to the suppression list below and are skipped on every send. Sending as {newsletter.from}
+              {newsletter.replyTo ? ` · replies go to ${newsletter.replyTo}` : ''}.
+            </Notice>
+          ) : null}
+
+          <div className="newsletter-composer">
+            <Field label="Subject line" htmlFor="newsletter-subject">
+              <TextInput
+                id="newsletter-subject"
+                value={subject}
+                maxLength={150}
+                placeholder="A little note from the atelier"
+                onChange={(e) => setSubject(e.target.value)}
+                disabled={sending}
+              />
+            </Field>
+            <Field label="Message" htmlFor="newsletter-body" hint="Write in rich text. The unsubscribe footer is added automatically below your message in every email.">
+              <RichTextEditor
+                id="newsletter-body"
+                value={bodyHtml}
+                onChange={setBodyHtml}
+                label="Newsletter message"
+                placeholder="What's new at MercyAmoure…"
+                minHeight={220}
+              />
+            </Field>
+            {composerError ? <Notice tone="danger">{composerError}</Notice> : null}
+            <div className="newsletter-composer__actions">
+              <p className="newsletter-composer__hint">
+                {activeCount
+                  ? `Will send to ${activeCount} active subscriber${activeCount === 1 ? '' : 's'}. ${unsubscribed.length} unsubscribed address${unsubscribed.length === 1 ? '' : 'es'} excluded.`
+                  : 'No active subscribers yet.'}
+              </p>
+              <Button
+                variant="primary"
+                onClick={sendNewsletter}
+                loading={sending}
+                disabled={!newsletter?.configured || !activeCount || sending}
+              >
+                <Send size={15} aria-hidden="true" /> Send newsletter
+              </Button>
+            </div>
+          </div>
+
+          <h3 className="newsletter-section-title">Active subscribers ({subscribers.length})</h3>
+          {subscribers.length ? (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Email address</th>
+                    <th>Subscribed</th>
+                    <th aria-label="Actions" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {subscribers.map((s) => (
+                    <tr key={s.id}>
+                      <td className="mono">{s.email}</td>
+                      <td>{formatDateTime(s.createdAt)}</td>
+                      <td className="table__actions">
+                        <IconButton label={`Remove ${s.email}`} className="icon-btn--danger" onClick={() => removeSubscriber(s.id, s.email, false)}>
+                          <Trash2 size={15} />
+                        </IconButton>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <EmptyState icon={Users} title="No active newsletter subscribers yet">
+              Visitors who opt in through the website newsletter form will be listed here. Only add people who have given consent.
+            </EmptyState>
+          )}
+
+          <h3 className="newsletter-section-title">Unsubscribed — suppressed automatically ({unsubscribed.length})</h3>
+          {unsubscribed.length ? (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Email address</th>
+                    <th>Unsubscribed</th>
+                    <th aria-label="Actions" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {unsubscribed.map((s) => (
+                    <tr key={s.id} className="is-muted-row">
+                      <td className="mono">{s.email}</td>
+                      <td>{formatDateTime(s.unsubscribedAt)}</td>
+                      <td className="table__actions">
+                        <IconButton label={`Delete unsubscribed record ${s.email}`} className="icon-btn--danger" onClick={() => removeSubscriber(s.id, s.email, true)}>
+                          <Trash2 size={15} />
+                        </IconButton>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="newsletter-composer__hint">
+              No one has unsubscribed yet. When a subscriber uses the automatic Unsubscribe button, they move here and are skipped in every future send.
+            </p>
+          )}
+        </div>
       )}
     </Card>
   );
@@ -554,7 +706,8 @@ export default function Overview({ admin, navigate }) {
             {messages.unread ? <Badge tone="warning">{messages.unread} unread</Badge> : null}
           </p>
           <p className="stat-card__meta">
-            {messages.subscribers} newsletter subscriber{messages.subscribers === 1 ? '' : 's'} · {messages.unread} unread message{messages.unread === 1 ? '' : 's'}
+            {messages.subscribers} newsletter subscriber{messages.subscribers === 1 ? '' : 's'}
+            {messages.unsubscribed ? ` · ${messages.unsubscribed} unsubscribed` : ''} · {messages.unread} unread message{messages.unread === 1 ? '' : 's'}
           </p>
         </button>
       </div>

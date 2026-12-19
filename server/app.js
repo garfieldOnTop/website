@@ -1,4 +1,4 @@
-import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
 import { config } from './config.js';
 import { all, getDb, one, tx, hashIp } from './db.js';
@@ -17,6 +17,7 @@ import {
   listSessions,
   normalizeEmail,
   parseCookies,
+  requestOrigin,
   resetRate,
   sameOrigin,
   sessionCookie,
@@ -24,6 +25,7 @@ import {
   verifyPassword,
 } from './auth.js';
 import { HttpError, badRequest, conflict, notFound, tooMany } from './errors.js';
+import { isEmailConfigured, sendNewsletter } from './email.js';
 import { cleanSingleLine, cleanText, isEmail, sanitizeRich, slugify, safeUrl } from './sanitize.js';
 import {
   deleteMediaSafely,
@@ -76,6 +78,7 @@ import {
   renderShop,
   renderSitemap,
   renderThemeCss,
+  renderUnsubscribe,
 } from './render.js';
 
 const app = new Hono();
@@ -293,6 +296,120 @@ app.post('/api/public/contact', async (c) => {
   });
 });
 
+/* ------------------------------------------------------- newsletter public */
+
+const UNSUBSCRIBE_TOKEN_RE = /^[A-Za-z0-9_-]{20,128}$/;
+const newUnsubscribeToken = () => randomBytes(24).toString('base64url');
+const SIGNUP_MESSAGE = 'You are on the list. Thank you. Every email we send includes an unsubscribe button.';
+
+async function renderUnsubscribePage(c, state, info = {}, status = 200, extraHeaders = {}) {
+  const data = await getSiteData({ draft: false, recordDaily: false });
+  const html = renderUnsubscribe(data, c.req.raw, { state, ...info });
+  return htmlRes(html, status, 'no-store', {
+    'Referrer-Policy': 'no-referrer',
+    'X-Robots-Tag': 'noindex, nofollow',
+    ...extraHeaders,
+  });
+}
+
+async function readUnsubscribeRequest(c) {
+  const request = c.req.raw;
+  if (Number(request.headers.get('content-length') || 0) > 10_000) throw new HttpError(413, 'The request is too large.');
+  let raw = '';
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    raw = (await request.text().catch(() => '')).slice(0, 10_000);
+  }
+  let token = cleanSingleLine(c.req.query('token') || '', 200);
+  let oneClick = false;
+  const contentType = (request.headers.get('content-type') || '').toLowerCase();
+  if (raw) {
+    if (contentType.includes('application/json')) {
+      try {
+        const data = JSON.parse(raw);
+        if (!token && data && typeof data === 'object' && typeof data.token === 'string') token = cleanSingleLine(data.token, 200);
+      } catch {
+        /* ignore malformed JSON; token from query is still honoured */
+      }
+    } else {
+      const params = new URLSearchParams(raw);
+      if (!token && params.has('token')) token = cleanSingleLine(params.get('token') || '', 200);
+      for (const [key, value] of params) {
+        if (key.toLowerCase() === 'list-unsubscribe' && String(value).toLowerCase() === 'one-click') oneClick = true;
+      }
+    }
+  }
+  // RFC 8058 one-click unsubscribe: mail clients POST the body "List-Unsubscribe=One-Click".
+  if (/^\s*List-Unsubscribe\s*=\s*One-Click\s*$/i.test(raw)) oneClick = true;
+  return { token, oneClick };
+}
+
+async function findSubscriberByToken(token) {
+  if (!UNSUBSCRIBE_TOKEN_RE.test(token)) return null;
+  return one(`SELECT id, email, unsubscribed_at FROM newsletter_subscribers WHERE unsubscribe_token = $1`, [token]);
+}
+
+async function applyUnsubscribe(row, request, source) {
+  const already = Boolean(row.unsubscribed_at);
+  if (!already) {
+    await getDb().then((db) =>
+      db.query(`UPDATE newsletter_subscribers SET unsubscribed_at = COALESCE(unsubscribed_at, $2) WHERE id = $1`, [
+        row.id,
+        new Date().toISOString(),
+      ])
+    );
+    await audit(null, { action: 'subscriber.unsubscribe', entity: 'subscriber', entityId: row.id, details: { source }, request });
+  }
+  return { already };
+}
+
+async function consumeUnsubscribeRate(c, max = 30) {
+  const limit = await consumeRate(`unsubscribe:${hashIp(clientIp(c.req.raw))}`, max, 10 * 60 * 1000, 10 * 60 * 1000);
+  return limit.allowed ? null : limit.retryAfter;
+}
+
+async function handleUnsubscribeGet(c) {
+  const retryAfter = await consumeUnsubscribeRate(c);
+  if (retryAfter) return renderUnsubscribePage(c, 'limited', {}, 429, { 'Retry-After': String(retryAfter) });
+  const token = cleanSingleLine(c.req.query('token') || '', 200);
+  if (!token) return renderUnsubscribePage(c, 'missing', {}, 400);
+  const row = await findSubscriberByToken(token);
+  if (!row) return renderUnsubscribePage(c, 'invalid', {}, 404);
+  if (row.unsubscribed_at) return renderUnsubscribePage(c, 'already', { token, email: row.email });
+  return renderUnsubscribePage(c, 'confirm', { token, email: row.email });
+}
+
+async function handleUnsubscribePost(c) {
+  const request = c.req.raw;
+  const retryAfter = await consumeUnsubscribeRate(c);
+  if (retryAfter) return renderUnsubscribePage(c, 'limited', {}, 429, { 'Retry-After': String(retryAfter) });
+  const { token, oneClick } = await readUnsubscribeRequest(c);
+  if (!token) return renderUnsubscribePage(c, 'missing', {}, 400);
+  const row = await findSubscriberByToken(token);
+  if (!row) return renderUnsubscribePage(c, 'invalid', {}, 404);
+  const { already } = await applyUnsubscribe(row, request, oneClick ? 'one-click' : 'link');
+  return renderUnsubscribePage(c, already ? 'already' : 'done', { token, email: row.email });
+}
+
+app.get('/unsubscribe', handleUnsubscribeGet);
+app.get('/unsubscribe.html', handleUnsubscribeGet);
+app.post('/unsubscribe', handleUnsubscribePost);
+app.post('/unsubscribe.html', handleUnsubscribePost);
+
+app.post('/api/public/unsubscribe', async (c) => {
+  const request = c.req.raw;
+  if (!sameOrigin(request) && request.headers.get('origin')) throw new HttpError(403, 'Request blocked.');
+  const retryAfter = await consumeUnsubscribeRate(c);
+  if (retryAfter) return rateLimited(c, retryAfter);
+  const { token, oneClick } = await readUnsubscribeRequest(c);
+  if (!token) return jsonRes({ ok: false, error: 'The unsubscribe link is missing its secure code.' }, 400);
+  const row = await findSubscriberByToken(token);
+  if (!row) return jsonRes({ ok: false, error: 'This unsubscribe link is invalid or has expired.' }, 404);
+  const { already } = await applyUnsubscribe(row, request, oneClick ? 'one-click' : 'api');
+  return jsonRes({ ok: true, unsubscribed: true, already });
+});
+
+app.get('/api/public/unsubscribe', (c) => jsonRes({ ok: false, error: 'Use POST to unsubscribe.' }, 405, { Allow: 'POST' }));
+
 app.post('/api/public/newsletter', async (c) => {
   const request = c.req.raw;
   if (!sameOrigin(request) && request.headers.get('origin')) throw new HttpError(403, 'Request blocked.');
@@ -300,7 +417,7 @@ app.post('/api/public/newsletter', async (c) => {
   const limit = await consumeRate(ipKey, 5, 10 * 60 * 1000, 10 * 60 * 1000);
   if (!limit.allowed) return rateLimited(c, limit.retryAfter);
   const body = await readJson(c);
-  if (String(body.company || '').trim()) return jsonRes({ ok: true, message: 'You are on the list. Thank you.' });
+  if (String(body.company || '').trim()) return jsonRes({ ok: true, message: SIGNUP_MESSAGE });
   const email = cleanSingleLine(body.email, 254).toLowerCase();
   const consent = body.consent === true || body.consent === 'true';
   const fields = {};
@@ -309,11 +426,15 @@ app.post('/api/public/newsletter', async (c) => {
   if (Object.keys(fields).length) throw badRequest('Please check the highlighted fields.', { fields });
   await getDb().then((db) =>
     db.query(
-      `INSERT INTO newsletter_subscribers (id, email, created_at) VALUES ($1,$2,$3) ON CONFLICT (email) DO NOTHING`,
-      [randomUUID(), email, new Date().toISOString()]
+      `INSERT INTO newsletter_subscribers (id, email, unsubscribe_token, created_at)
+       VALUES ($1,$2,$3,$4)
+       ON CONFLICT (email) DO UPDATE SET
+         unsubscribed_at = NULL,
+         unsubscribe_token = COALESCE(NULLIF(newsletter_subscribers.unsubscribe_token, ''), EXCLUDED.unsubscribe_token)`,
+      [randomUUID(), email, newUnsubscribeToken(), new Date().toISOString()]
     )
   );
-  return jsonRes({ ok: true, message: 'You are on the list. Thank you. You can unsubscribe at any time.' });
+  return jsonRes({ ok: true, message: SIGNUP_MESSAGE });
 });
 
 app.get('/api/media/:id/file', async (c) => {
@@ -586,7 +707,7 @@ admin.get('/backup', async (c) => {
       ? (await tableRows(`SELECT * FROM safety_files ORDER BY created_at`)).map((row) => ({ ...row, data: row.data ? Buffer.from(row.data).toString('base64') : undefined }))
       : await tableRows(`SELECT id, filename, original_name, mime, size, created_at FROM safety_files ORDER BY created_at`),
     messages: await tableRows(`SELECT * FROM messages ORDER BY created_at`),
-    newsletter_subscribers: await tableRows(`SELECT * FROM newsletter_subscribers ORDER BY created_at`),
+    newsletter_subscribers: await tableRows(`SELECT id, email, unsubscribed_at, created_at FROM newsletter_subscribers ORDER BY created_at`),
     audit_logs: await tableRows(`SELECT * FROM audit_logs ORDER BY created_at`),
   };
   await audit(auth.admin, { action: 'backup.export', entity: 'backup', details: { includeAssets }, request: c.req.raw });
@@ -641,8 +762,20 @@ admin.delete('/messages/:id', async (c) => {
 });
 
 admin.get('/subscribers', async (c) => {
-  const rows = await all(`SELECT id, email, created_at FROM newsletter_subscribers ORDER BY created_at DESC LIMIT 500`);
-  return jsonRes({ subscribers: rows.map((r) => ({ id: r.id, email: r.email, createdAt: r.created_at })) });
+  // Unsubscribe tokens are intentionally never returned to the admin UI.
+  const rows = await all(
+    `SELECT id, email, unsubscribed_at, created_at FROM newsletter_subscribers ORDER BY created_at DESC LIMIT 500`
+  );
+  const shape = (r) => ({
+    id: r.id,
+    email: r.email,
+    createdAt: r.created_at,
+    unsubscribedAt: r.unsubscribed_at || null,
+  });
+  return jsonRes({
+    subscribers: rows.filter((r) => !r.unsubscribed_at).map(shape),
+    unsubscribed: rows.filter((r) => r.unsubscribed_at).map(shape),
+  });
 });
 
 admin.delete('/subscribers/:id', async (c) => {
@@ -653,6 +786,84 @@ admin.delete('/subscribers/:id', async (c) => {
   await getDb().then((db) => db.query(`DELETE FROM newsletter_subscribers WHERE id = $1`, [id]));
   await audit(auth.admin, { action: 'subscriber.delete', entity: 'subscriber', entityId: id, request: c.req.raw });
   return jsonRes({ ok: true });
+});
+
+/* ------------------------------------------------------------- newsletter */
+
+admin.get('/newsletter', async (c) => {
+  const row = await one(
+    `SELECT count(*) FILTER (WHERE unsubscribed_at IS NULL)::int AS active,
+            count(*) FILTER (WHERE unsubscribed_at IS NOT NULL)::int AS unsubscribed
+     FROM newsletter_subscribers`
+  );
+  const configured = isEmailConfigured();
+  return jsonRes({
+    configured,
+    from: configured ? config.mailFrom : '',
+    replyTo: configured ? config.mailReplyTo : '',
+    activeSubscribers: Number(row?.active || 0),
+    unsubscribed: Number(row?.unsubscribed || 0),
+  });
+});
+
+admin.post('/newsletter/send', async (c) => {
+  const auth = authOf(c);
+  const request = c.req.raw;
+  const limit = await consumeRate(`newsletter-send:${auth.admin.id}`, 10, 60 * 60 * 1000, 60 * 60 * 1000);
+  if (!limit.allowed) return rateLimited(c, limit.retryAfter);
+  const body = await readJson(c);
+  if (!isEmailConfigured()) {
+    throw badRequest('Newsletter sending is not configured yet. Add RESEND_API_KEY and MAIL_FROM to the server environment, then try again.');
+  }
+  const subject = cleanSingleLine(body.subject, 150);
+  const bodyHtml = sanitizeRich(String(body.bodyHtml || ''));
+  const plain = bodyHtml
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const fields = {};
+  if (subject.length < 2) fields.subject = 'Please write a subject line.';
+  if (plain.length < 5) fields.bodyHtml = 'Please write a short message for the newsletter.';
+  if (Object.keys(fields).length) throw badRequest('Please check the highlighted fields.', { fields });
+  const subscribers = await all(
+    `SELECT email, unsubscribe_token AS token FROM newsletter_subscribers
+     WHERE unsubscribed_at IS NULL AND unsubscribe_token IS NOT NULL AND unsubscribe_token <> ''
+     ORDER BY created_at ASC`
+  );
+  if (!subscribers.length) throw badRequest('There are no active newsletter subscribers to send to yet.');
+  const origin = (config.siteUrl || requestOrigin(request)).replace(/\/+$/, '');
+  const data = await getSiteData({ draft: false, recordDaily: false });
+  let result;
+  try {
+    result = await sendNewsletter({
+      subject,
+      bodyHtml,
+      origin,
+      subscribers,
+      website: data.website,
+      apiKey: config.resendApiKey,
+      from: config.mailFrom,
+      replyTo: config.mailReplyTo,
+    });
+  } catch (error) {
+    if (error?.code === 'EMAIL_NOT_CONFIGURED') throw badRequest('Newsletter sending is not configured yet.');
+    throw error;
+  }
+  await audit(auth.admin, {
+    action: 'newsletter.send',
+    entity: 'newsletter',
+    details: { subject, recipients: result.total, sent: result.sent, failed: result.failed },
+    request,
+  });
+  if (result.sent === 0 && result.failed > 0) {
+    throw new HttpError(502, `The newsletter could not be sent: ${result.errors[0] || 'the email service rejected the request.'}`);
+  }
+  const message =
+    result.failed > 0
+      ? `Newsletter sent to ${result.sent} of ${result.total} subscribers; ${result.failed} could not be delivered.`
+      : `Newsletter sent to ${result.sent} subscriber${result.sent === 1 ? '' : 's'}. Every email automatically included an unsubscribe button.`;
+  return jsonRes({ ok: true, ...result, message });
 });
 
 /* --------------------------------------------------------------- overview */
@@ -835,7 +1046,7 @@ admin.get('/overview', async (c) => {
     getSafetyState(),
     one(`SELECT count(*)::int AS c FROM messages WHERE read_at IS NULL`),
     all(`SELECT id, kind, name, email, topic, body, read_at, created_at FROM messages ORDER BY created_at DESC LIMIT 5`),
-    one(`SELECT count(*)::int AS c FROM newsletter_subscribers`),
+    one(`SELECT count(*) FILTER (WHERE unsubscribed_at IS NULL)::int AS active, count(*) FILTER (WHERE unsubscribed_at IS NOT NULL)::int AS unsubscribed FROM newsletter_subscribers`),
     all(`SELECT id, admin_email, action, entity, entity_id, created_at FROM audit_logs ORDER BY created_at DESC, id DESC LIMIT 8`),
     one(`SELECT count(*)::int AS c, COALESCE(SUM(size), 0)::bigint AS bytes FROM media`),
   ]);
@@ -916,7 +1127,8 @@ admin.get('/overview', async (c) => {
     safety,
     messages: {
       unread: Number(unreadRow?.c || 0),
-      subscribers: Number(subRow?.c || 0),
+      subscribers: Number(subRow?.active || 0),
+      unsubscribed: Number(subRow?.unsubscribed || 0),
       recent: msgRows.map((m) => ({ id: m.id, kind: m.kind, name: m.name || '', email: m.email || '', topic: m.topic || '', body: m.body || '', readAt: m.read_at, createdAt: m.created_at })),
     },
     settings,

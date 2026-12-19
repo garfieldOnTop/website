@@ -278,7 +278,7 @@ function layout(data, request, { title, description, canonicalPath, content, act
   <title>${e(fullTitle)}</title>
   <meta name="description" content="${e(desc)}" />
   <meta name="robots" content="${noindex || data.draft ? 'noindex, nofollow' : 'index, follow'}" />
-  ${data.draft ? '' : `<link rel="canonical" href="${e(canonical)}" />`}
+  ${data.draft || canonicalPath === null ? '' : `<link rel="canonical" href="${e(canonical)}" />`}
   <meta name="theme-color" content="${e(themeColor)}" />
   <meta name="color-scheme" content="light" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
@@ -286,7 +286,7 @@ function layout(data, request, { title, description, canonicalPath, content, act
   <meta property="og:site_name" content="MercyAmoure" />
   <meta property="og:title" content="${e(fullTitle)}" />
   <meta property="og:description" content="${e(desc)}" />
-  ${data.draft ? '' : `<meta property="og:url" content="${e(canonical)}" />`}
+  ${data.draft || canonicalPath === null ? '' : `<meta property="og:url" content="${e(canonical)}" />`}
   ${ogImage ? `<meta property="og:image" content="${e(origin + ogImage.url)}" />` : ''}
   <meta name="twitter:card" content="summary_large_image" />
   ${favicon ? `<link rel="icon" href="${e(favicon.url)}" />` : `<link rel="icon" href="/favicon.svg" type="image/svg+xml" /><link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />`}
@@ -944,6 +944,95 @@ export function renderMaintenance(data, request) {
   return layout(data, request, { title: 'Back soon — MercyAmoure', description: 'The MercyAmoure website is briefly unavailable.', canonicalPath: '', bodyClass: 'page-maintenance', noindex: true, content });
 }
 
+function maskEmail(email) {
+  const value = String(email || '').trim();
+  const at = value.lastIndexOf('@');
+  if (at < 1 || at === value.length - 1) return 'this email address';
+  return `${value.slice(0, 1)}•••${value.slice(at)}`;
+}
+
+export function renderUnsubscribe(data, request, { state = 'invalid', token = '', email = '' } = {}) {
+  const masked = maskEmail(email);
+  const safeToken = e(token);
+  const views = {
+    confirm: {
+      eyebrow: 'Newsletter preferences',
+      title: 'Unsubscribe from <em>MercyAmoure?</em>',
+      lede: `Confirm below and ${e(masked)} will stop receiving MercyAmoure newsletter emails.`,
+      body: `<form class="status-page__form" method="post" action="/unsubscribe">
+        <input type="hidden" name="token" value="${safeToken}" />
+        <div class="status-page__actions">
+          <button class="btn btn--primary" type="submit">Yes, unsubscribe me</button>
+          <a class="btn btn--outline" href="index.html">Keep me subscribed</a>
+        </div>
+      </form>
+      <p class="status-page__note">No account or sign-in is needed. This only affects newsletter emails — order and enquiry replies are not changed.</p>`,
+    },
+    done: {
+      eyebrow: 'Unsubscribed',
+      title: "You're <em>unsubscribed.</em>",
+      lede: "We've removed this address from the MercyAmoure newsletter list. You won't receive any more newsletter emails from us.",
+      body: `<div class="status-page__actions">
+        <a class="btn btn--primary" href="index.html">Back to home</a>
+        <a class="btn btn--outline" href="shop.html">Browse the collection</a>
+      </div>
+      <p class="status-page__note">Changed your mind later? You can join the newsletter again on the website at any time.</p>`,
+    },
+    already: {
+      eyebrow: 'Already unsubscribed',
+      title: "You're already <em>off the list.</em>",
+      lede: "This email address is already unsubscribed and won't receive MercyAmoure newsletter emails. There is nothing more you need to do.",
+      body: `<div class="status-page__actions">
+        <a class="btn btn--primary" href="index.html">Back to home</a>
+        <a class="btn btn--outline" href="shop.html">Browse the collection</a>
+      </div>`,
+    },
+    invalid: {
+      eyebrow: 'Unsubscribe link',
+      title: "This link isn't <em>valid.</em>",
+      lede: "This unsubscribe link is invalid or has expired. If you still receive emails you would like to stop, contact us and we will remove you from the list.",
+      body: `<div class="status-page__actions">
+        <a class="btn btn--primary" href="contact.html">Contact us</a>
+        <a class="btn btn--outline" href="index.html">Back to home</a>
+      </div>`,
+    },
+    missing: {
+      eyebrow: 'Unsubscribe link',
+      title: 'This link is <em>incomplete.</em>',
+      lede: "The unsubscribe link is missing its secure code. Please use the Unsubscribe button in the email you received, or contact us and we will remove you from the list.",
+      body: `<div class="status-page__actions">
+        <a class="btn btn--primary" href="contact.html">Contact us</a>
+        <a class="btn btn--outline" href="index.html">Back to home</a>
+      </div>`,
+    },
+    limited: {
+      eyebrow: 'One moment',
+      title: 'Too many <em>requests.</em>',
+      lede: 'Please wait a few minutes, then open the unsubscribe link in your email again.',
+      body: `<div class="status-page__actions">
+        <a class="btn btn--primary" href="index.html">Back to home</a>
+      </div>`,
+    },
+  };
+  const view = views[state] || views.invalid;
+  const content = `<section class="status-page">
+    <div class="container"><div class="status-page__inner">
+      <p class="eyebrow">${view.eyebrow}</p>
+      <h1>${view.title}</h1>
+      <p class="lede">${view.lede}</p>
+      ${view.body}
+    </div></div>
+  </section>`;
+  return layout(data, request, {
+    title: 'Unsubscribe — MercyAmoure',
+    description: 'Manage your MercyAmoure newsletter subscription.',
+    canonicalPath: null,
+    bodyClass: 'page-unsubscribe',
+    noindex: true,
+    content,
+  });
+}
+
 export function renderThemeCss(data) {
   const c = data.website.colors || {};
   const safe = (value, fallback) => (/^#[0-9a-fA-F]{6}$/.test(String(value || '')) ? value : fallback);
@@ -978,5 +1067,5 @@ ${urls.map((u) => `  <url><loc>${e(`${origin}/${u.path}`)}</loc><lastmod>${today
 
 export function renderRobots(data, request) {
   const origin = getOrigin(request);
-  return `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /preview/\n\nSitemap: ${origin}/sitemap.xml\n`;
+  return `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /preview/\nDisallow: /unsubscribe\n\nSitemap: ${origin}/sitemap.xml\n`;
 }

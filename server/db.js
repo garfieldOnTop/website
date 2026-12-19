@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import { config } from './config.js';
 import { SCHEMA_SQL } from './schema.js';
@@ -28,6 +28,18 @@ async function ensureColumns(tx) {
   await add('media', 'section', "text NOT NULL DEFAULT ''");
   await add('products', 'sale_price_cents', 'integer');
   await add('messages', 'read_at', 'timestamptz');
+  await add('newsletter_subscribers', 'unsubscribe_token', 'text');
+  await add('newsletter_subscribers', 'unsubscribed_at', 'timestamptz');
+  // Every subscriber needs an unguessable token so each newsletter email can
+  // carry its own one-click unsubscribe link. Backfill rows from older installs.
+  const { rows: missing } = await tx(`SELECT id FROM newsletter_subscribers WHERE unsubscribe_token IS NULL OR unsubscribe_token = ''`);
+  for (const row of missing) {
+    await tx(`UPDATE newsletter_subscribers SET unsubscribe_token = $2 WHERE id = $1`, [
+      row.id,
+      randomBytes(24).toString('base64url'),
+    ]);
+  }
+  await tx(`CREATE UNIQUE INDEX IF NOT EXISTS newsletter_unsubscribe_token_idx ON newsletter_subscribers(unsubscribe_token)`);
 }
 
 async function seed(tx) {

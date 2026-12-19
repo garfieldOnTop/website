@@ -67,4 +67,15 @@ export const config = {
   get publicDir() {
     return path.resolve(ROOT, 'public');
   },
+  // Newsletter delivery via Resend. All optional: without both values the
+  // admin composer stays readable but sending is disabled.
+  get resendApiKey() {
+    return (process.env.RESEND_API_KEY || '').trim();
+  },
+  get mailFrom() {
+    return (process.env.MAIL_FROM || '').trim();
+  },
+  get mailReplyTo() {
+    return (process.env.MAIL_REPLY_TO || '').trim();
+  },
 };

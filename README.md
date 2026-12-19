@@ -15,6 +15,7 @@ Only confirmed facts are seeded by default: the brand name `MercyAmoure`, the co
 ### Public storefront
 
 - Server-rendered pages for home, shop, about, contact, FAQ, delivery, and legal documents (privacy, terms, cookies, delivery policy, returns & complaints), all fed from the CMS database.
+- Newsletter sign-up with double opt-out friendly unsubscribe: every recipient gets a private `/unsubscribe?token=…` page with a one-click Unsubscribe button, and no sign-in is required. Unsubscribe links are `noindex`, rate limited, and GET requests never change subscription state.
 - Catalogue management: products, draft/publish status, categories seeded as Candles, Flowers, Tulips, Gift Sets and Seasonal Collections, multi-image galleries, variations, availability, featured and bestseller flags.
 - Pricing and promotions with scheduled percentage/fixed discounts, badges, preview, history, non-stacking rules by default and an optional pricing estimator. The estimator’s assumed 20% ettevõtluskonto rate is an editable, clearly-labelled estimate and never changes product prices.
 - Editable homepage, hero, about and contact content, section visibility, and a launch announcement (`Launching Summer 2027`) with optional countdown and dismiss.
@@ -30,6 +31,7 @@ Sidebar sections: Overview, Products, Categories, Media Library, Pricing & Disco
 - Media Library with multi-file drag-and-drop upload, Sharp WebP conversion, dimensions/size, alt text, rename/replace/delete and in-use warnings before deleting referenced images.
 - Safety & Compliance: SDS document upload and tracking linked to products, wax or fragrance oils, with supplier, date, notes and missing-document checks; CLP label records with classification, H/P statements, allergens, pictograms, fire instructions, artwork, review state and explicit placeholders rather than invented classifications.
 - Security: sessions list/revoke, password change, audit log filter, JSON backup export (optional media binaries as base64), and guided first-run setup.
+- Newsletter sending from **Overview → Enquiries & newsletter → Newsletter** (via [Resend](https://resend.com), enabled by `RESEND_API_KEY` + `MAIL_FROM`). Every email is built server-side with a visible **Unsubscribe** button, a plain-text fallback link, and `List-Unsubscribe` / `List-Unsubscribe-Post: List-Unsubscribe=One-Click` headers — the admin never adds an unsubscribe link manually. Unsubscribed addresses are stored as a suppression list and skipped on every send; the subscriber API never returns unsubscribe tokens.
 
 ## Security model
 
@@ -39,7 +41,8 @@ Sidebar sections: Overview, Products, Categories, Media Library, Pricing & Disco
 - Authorization is enforced on the server for every admin API route; `/admin` is a static shell that contains no data or secrets. API responses are `no-store`.
 - Strict Content-Security-Policy on public pages, previews and the admin SPA; `X-Frame-Options: DENY` except same-origin draft previews (`SAMEORIGIN` + `frame-ancestors 'self'`); `nosniff`, referrer, permissions and COOP headers; HSTS on HTTPS. Admin routes are `noindex, nofollow`.
 - Input validation/normalization, parameterised SQL, HTML sanitisation for rich text, image signature/format validation (JPEG/PNG/WebP/GIF/AVIF/HEIC input converted to WebP, max 8 MB) and size limits for uploaded safety files (3.5 MB).
-- Audit log for sign-ins, content changes, media, backups and security events. Errors never return stack traces, secrets, passwords or tokens.
+- Audit log for sign-ins, content changes, media, newsletter sends/unsubscribes, backups and security events. Errors never return stack traces, secrets, passwords or tokens.
+- Newsletter unsubscribe tokens are 192-bit random per subscriber, stored only server-side; the public unsubscribe page never exposes tokens in the admin UI, sets `Cache-Control: no-store` and `Referrer-Policy: no-referrer`, is rate limited, and one-click POSTs from mail clients (`List-Unsubscribe=One-Click`) are supported alongside the visible button and `/api/public/unsubscribe`.
 - Secrets come only from server environment variables (`.env` locally, Vercel project settings in production). `.env` is gitignored and `.env.example` lists variable names without values.
 - Backups: JSON export from Security (content/settings/catalogue/history; optional media binaries) and `pg_dump` for full PostgreSQL backups.
 
@@ -103,6 +106,9 @@ Copy `.env.example` to `.env.local` (or `.env`) for local development; the serve
 | `SITE_URL` | Optional | Public origin used for canonical/OG URLs and sitemap, e.g. `https://mercyamoure.vercel.app` |
 | `DATA_DIR` | Local only | PGlite data directory (default `.data`) |
 | `PORT` | Local only | Local HTTP port (default 3000) |
+| `RESEND_API_KEY` | Optional (needed to send newsletters) | Server-side [Resend](https://resend.com) API key. Never exposed to the browser; without it the admin composer is visible but Send is disabled |
+| `MAIL_FROM` | Optional (needed to send newsletters) | Verified sender, e.g. `MercyAmoure <notes@your-verified-domain.com>`. The domain must be verified in Resend |
+| `MAIL_REPLY_TO` | Optional | Reply-To address for newsletter emails |
 
 The `VITE_*` variables in `.env.example` are public build-time values used only by the legacy `build:pages` site. Never put secrets in them; the server never reads them.
 
@@ -110,6 +116,7 @@ The `VITE_*` variables in `.env.example` are public build-time values used only 
 
 1. Import the repository in Vercel. `vercel.json` sets the build command to `npm run build`, output to `dist`, and includes `dist/.vite/manifest.json` in the `api/index.js` function bundle so server-rendered pages reference the hashed public assets.
 2. Provision PostgreSQL (for example Neon, Supabase or Vercel Postgres) and add `DATABASE_URL` (and TLS settings if needed) to the project’s environment variables. Add `SETUP_TOKEN` and, for a custom domain, `SITE_URL`. Uploaded media and CMS data are stored in this database, which is required for persistence across serverless invocations.
+   To send newsletters, also add `RESEND_API_KEY` and `MAIL_FROM` (and optionally `MAIL_REPLY_TO`) after verifying your sending domain in Resend, then redeploy. Every email sent through the admin composer automatically includes the Unsubscribe button and one-click headers.
 3. Deploy. The function creates/migrates the schema and seeds defaults on first connection. If no `DATABASE_URL` is configured, the public site and `/api/admin/status` show the `DB_NOT_CONFIGURED` state instead of crashing.
 4. Open `https://<your-domain>/admin`, complete first-run setup, and verify content in `/admin`. Ordering remains closed until you publish `status: live` and explicitly enable checkout in Website Settings.
 5. Configure backups (`pg_dump`) according to your database provider’s retention plan. Take a JSON backup from Security before large edits if desired.
@@ -134,6 +141,7 @@ server/
   defaults.js             Neutral seeded content (Estonia-only business facts)
   auth.js                 scrypt passwords, session cookie, CSRF helpers, rate limits
   media.js                Sharp WebP processing, media CRUD helpers
+  email.js                Resend newsletter delivery, automatic unsubscribe footer and headers
   content.js, pricing.js  Public site data and price calculation rules
   render.js               Server-side HTML rendering and theming
   normalize.js, sanitize.js, errors.js

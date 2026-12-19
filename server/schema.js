@@ -235,6 +235,8 @@ CREATE TABLE IF NOT EXISTS messages (
 CREATE TABLE IF NOT EXISTS newsletter_subscribers (
   id text PRIMARY KEY,
   email text UNIQUE NOT NULL,
+  unsubscribe_token text,
+  unsubscribed_at timestamptz,
   created_at timestamptz NOT NULL
 );
 `;
